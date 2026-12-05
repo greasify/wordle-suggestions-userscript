@@ -4,7 +4,7 @@
 // @description Подсказывает оставшиеся слова для Вордли.
 // @icon        https://greasify.github.io/wordle-support-userscript/greasify.svg
 // @homepage    https://greasify.github.io/wordle-support-userscript/
-// @match       https://le-xot.dev/db/wordle
+// @match       https://le-xot.dev/wordle
 // @connect     raw.githubusercontent.com
 // @grant       GM_xmlhttpRequest
 // @updateURL   https://greasify.github.io/wordle-support-userscript/wordle-support-userscript.meta.js
