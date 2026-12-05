@@ -68,30 +68,90 @@ function paint(panel: HTMLElement, suggestion: Suggestion) {
   panel.replaceChildren(head, list)
 }
 
-const wideScreen = window.matchMedia('(min-width: 1280px)')
+const sidebar = window.matchMedia('(min-width: 1024px)')
+
+const hintsTab = document.createElement('button')
+hintsTab.type = 'button'
+hintsTab.className = 'wordle-hints-tab'
+hintsTab.setAttribute('role', 'tab')
+hintsTab.setAttribute('aria-selected', 'false')
+
+const hintsLabel = document.createElement('span')
+hintsLabel.textContent = 'Подсказки'
+
+const hintsCount = document.createElement('span')
+hintsCount.className = 'wordle-hints-tab-count'
+hintsCount.hidden = true
+
+const hintsMark = document.createElement('span')
+hintsMark.className = 'wordle-hints-tab-mark'
+hintsMark.setAttribute('aria-hidden', 'true')
+hintsTab.append(hintsLabel, hintsCount, hintsMark)
+
+let pickTab = (_open: boolean) => {}
+
+hintsTab.addEventListener('click', (event) => {
+  event.preventDefault()
+  event.stopPropagation()
+  pickTab(true)
+})
+
+function tablistOf(host: Element) {
+  const tablist = host.querySelector(':scope > [role="tablist"]')
+  return tablist instanceof HTMLElement ? tablist : null
+}
+
+function bindTablist(tablist: HTMLElement) {
+  if (hintsTab.parentElement !== tablist) tablist.append(hintsTab)
+  if (tablist.dataset.wordleHintsBound === '1') return
+
+  tablist.dataset.wordleHintsBound = '1'
+  tablist.addEventListener('click', (event) => {
+    const tab = event.target instanceof Element ? event.target.closest('[role="tab"]') : null
+    if (!(tab instanceof HTMLElement) || tab === hintsTab || !tablist.contains(tab)) return
+    pickTab(false)
+  })
+}
+
+function syncTab(open: boolean, count: string) {
+  hintsTab.setAttribute('aria-selected', open ? 'true' : 'false')
+  hintsCount.hidden = count.length === 0
+  hintsCount.textContent = count
+
+  const tablist = hintsTab.parentElement
+  if (!(tablist instanceof HTMLElement) || tablist.getAttribute('role') !== 'tablist') return
+
+  if (open) tablist.dataset.wordleHintsOpen = ''
+  else delete tablist.dataset.wordleHintsOpen
+
+  const tabpanel = tablist.parentElement?.querySelector(':scope > [role="tabpanel"]')
+  if (tabpanel instanceof HTMLElement) tabpanel.hidden = open
+}
+
+function releaseTab() {
+  const tablist = hintsTab.parentElement
+  if (!(tablist instanceof HTMLElement) || tablist.getAttribute('role') !== 'tablist') return
+  delete tablist.dataset.wordleHintsOpen
+  const tabpanel = tablist.parentElement?.querySelector(':scope > [role="tabpanel"]')
+  if (tabpanel instanceof HTMLElement) tabpanel.hidden = false
+}
 
 function place(panel: HTMLElement) {
-  const aside = document.querySelector('.wordle-play > aside')
+  const aside = document.querySelector('.wordle-play aside')
   if (aside instanceof HTMLElement && getComputedStyle(aside).display !== 'none') {
-    const rest = [...aside.children].filter(child => child !== panel)
-    const before = rest[1] ?? null
-    const settled = panel.parentElement === aside
-      && panel.previousElementSibling === (rest[0] ?? null)
-      && panel.nextElementSibling === before
-    if (!settled) aside.insertBefore(panel, before)
-    panel.dataset.slot = 'side'
-    return true
-  }
-
-  if (wideScreen.matches) {
-    const practice = document.querySelector('.wordle-practice')
-    if (practice) {
-      const settled = panel.parentElement === practice && practice.lastElementChild === panel
-      if (!settled) practice.append(panel)
-      panel.dataset.slot = 'rail'
-      return true
+    const column = [...aside.children].find(child => child instanceof HTMLElement && child !== panel)
+    const host = column instanceof HTMLElement ? column : aside
+    const tablist = tablistOf(host)
+    if (tablist) {
+      bindTablist(tablist)
+      const settled = panel.parentElement === host && panel.previousElementSibling === tablist
+      if (!settled) host.insertBefore(panel, tablist.nextSibling)
+      panel.dataset.slot = 'side'
+      return 'side' as const
     }
   }
+
+  releaseTab()
 
   const keyboard = document.querySelector('[aria-label="Клавиатура"]')
   const column = keyboard?.parentElement
@@ -99,10 +159,15 @@ function place(panel: HTMLElement) {
     const settled = panel.parentElement === column && panel.nextElementSibling === keyboard
     if (!settled) column.insertBefore(panel, keyboard)
     panel.dataset.slot = 'flow'
-    return true
+    return 'flow' as const
   }
 
-  return false
+  return null
+}
+
+function roundIsOpen() {
+  const key = document.querySelector('[aria-label="Клавиатура"] button')
+  return key instanceof HTMLButtonElement && !key.disabled
 }
 
 type Dictionary
@@ -119,6 +184,8 @@ export function mountHints() {
   let dictionary: Dictionary = { status: 'loading' }
   let signature = ''
   let scheduled = false
+  let hintsOpen = false
+  let chose = false
 
   const render = () => {
     scheduled = false
@@ -126,16 +193,26 @@ export function mountHints() {
     if (!board) {
       panel.hidden = true
       signature = ''
+      syncTab(false, '')
       return
     }
 
-    if (!place(panel)) {
+    const slot = place(panel)
+    if (!slot) {
       panel.hidden = true
       return
     }
 
-    panel.hidden = false
+    if (slot === 'side' && !chose && roundIsOpen()) {
+      hintsOpen = true
+      chose = true
+    }
+
+    const open = slot === 'flow' || hintsOpen
+    panel.hidden = !open
+
     if (dictionary.status !== 'ready') {
+      syncTab(slot === 'side' && hintsOpen, '')
       const message = dictionary.status === 'loading'
         ? 'Загрузка словаря…'
         : 'Не удалось загрузить словарь'
@@ -146,6 +223,7 @@ export function mountHints() {
     }
 
     const suggestion = suggest(dictionary.words, readBoard(board))
+    syncTab(slot === 'side' && hintsOpen, String(suggestion.remaining))
     const next = `${suggestion.remaining}:${suggestion.only}:${suggestion.words.join(',')}`
     if (next === signature && panel.childElementCount > 0) return
 
@@ -159,6 +237,12 @@ export function mountHints() {
     requestAnimationFrame(render)
   }
 
+  pickTab = (open) => {
+    hintsOpen = open
+    chose = true
+    schedule()
+  }
+
   const observer = new MutationObserver(schedule)
   observer.observe(document.body, {
     subtree: true,
@@ -167,7 +251,7 @@ export function mountHints() {
     attributeFilter: ['class'],
   })
 
-  wideScreen.addEventListener('change', schedule)
+  sidebar.addEventListener('change', schedule)
   schedule()
 
   loadAnswers().then((words) => {
