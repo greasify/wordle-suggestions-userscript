@@ -1,6 +1,4 @@
 function answersUrl() {
-  if (import.meta.env.MODE === 'development') return 'http://localhost:5173/answers.txt'
-
   const home = GM_info.script.homepage
   if (!home) throw new Error('Script homepage is missing')
   const base = home.endsWith('/') ? home : `${home}/`
