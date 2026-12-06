@@ -1,10 +1,10 @@
 {
-  "name": "wordle-support-userscript",
+  "name": "wordle-suggestions-userscript",
   "type": "module",
   "version": "0.0.0",
   "private": true,
   "packageManager": "pnpm@11.25.0",
-  "description": "Подсказывает оставшиеся слова для Вордли.",
+  "description": "Подсказывает слова для Вордли для сайта le-xot.dev",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

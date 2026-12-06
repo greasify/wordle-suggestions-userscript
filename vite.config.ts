@@ -17,7 +17,7 @@ export default defineConfig({
         version: pkg.version,
         description: pkg.description,
         icon: 'greasify.svg',
-        homepage: 'https://greasify.github.io/wordle-support-userscript/',
+        homepage: 'https://greasify.github.io/wordle-suggestions-userscript/',
         match: [
           'https://le-xot.dev/wordle',
         ],
