@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name        wordle-suggestions-userscript
-// @version     0.1.0
+// @version     0.1.1
 // @description Подсказывает слова для Вордли на сайте le-xot.dev
 // @icon        https://greasify.github.io/wordle-suggestions-userscript/greasify.svg
 // @homepage    https://greasify.github.io/wordle-suggestions-userscript/
