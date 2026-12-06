@@ -1,6 +1,7 @@
-import type { Suggestion } from './solver'
+import type { ScoredGuess, Suggestion } from './solver'
 import { loadAnswers } from './answers'
 import { guessFromTiles, suggest, WORD_LENGTH } from './solver'
+import { syncUnknownAnswers, wordFromText } from './unknown-answers'
 
 function labelOf(button: HTMLButtonElement) {
   return (button.getAttribute('aria-label') || button.textContent || '').trim().toLowerCase()
@@ -30,6 +31,27 @@ function readBoard(board: Element) {
   })
 }
 
+function revealedAnswers(guesses: readonly ScoredGuess[]) {
+  const found: string[] = []
+  const status = wordFromText(document.querySelector('.wordle-play [role="status"] .font-mono.font-bold')?.textContent ?? '')
+  if (status) found.push(status)
+
+  const play = document.querySelector('.wordle-play')
+  if (play) {
+    for (const span of play.querySelectorAll('span')) {
+      if (span.childNodes[0]?.textContent?.trim() !== 'Вчера:') continue
+      const yesterday = wordFromText(span.querySelector('strong')?.textContent ?? '')
+      if (yesterday) found.push(yesterday)
+    }
+  }
+
+  for (const guess of guesses) {
+    if (guess.states.every(state => state === 'correct')) found.push(guess.word)
+  }
+
+  return found
+}
+
 function paintHead(message: string) {
   const head = document.createElement('div')
   head.className = 'wordle-hints-head'
@@ -46,7 +68,41 @@ function paintHead(message: string) {
   return head
 }
 
-function paint(panel: HTMLElement, suggestion: Suggestion) {
+function paintUnknown(words: readonly string[]) {
+  if (words.length === 0) return null
+
+  const block = document.createElement('div')
+  block.className = 'wordle-hints-unknown'
+
+  const head = document.createElement('div')
+  head.className = 'wordle-hints-head'
+
+  const title = document.createElement('h3')
+  title.className = 'wordle-hints-title'
+  title.textContent = 'Нет в словаре'
+
+  const copy = document.createElement('button')
+  copy.type = 'button'
+  copy.className = 'wordle-hints-copy'
+  copy.textContent = 'Копировать'
+  copy.addEventListener('click', () => {
+    GM_setClipboard(words.join('\n'))
+    copy.textContent = 'Скопировано'
+    window.setTimeout(() => {
+      copy.textContent = 'Копировать'
+    }, 1500)
+  })
+
+  const list = document.createElement('p')
+  list.className = 'wordle-hints-unknown-words'
+  list.textContent = words.join(' ')
+
+  head.append(title, copy)
+  block.append(head, list)
+  return block
+}
+
+function paint(panel: HTMLElement, suggestion: Suggestion, unknown: readonly string[]) {
   const head = paintHead(suggestion.remaining === 0
     ? 'Нет подходящих слов'
     : `Слов: ${suggestion.remaining}`)
@@ -65,7 +121,8 @@ function paint(panel: HTMLElement, suggestion: Suggestion) {
     list.append(item)
   }
 
-  panel.replaceChildren(head, list)
+  const extra = paintUnknown(unknown)
+  panel.replaceChildren(head, list, ...(extra ? [extra] : []))
 }
 
 const sidebar = window.matchMedia('(min-width: 1024px)')
@@ -182,6 +239,7 @@ export function mountHints() {
   panel.hidden = true
 
   let dictionary: Dictionary = { status: 'loading' }
+  let known = new Set<string>()
   let signature = ''
   let scheduled = false
   let hintsOpen = false
@@ -222,13 +280,15 @@ export function mountHints() {
       return
     }
 
-    const suggestion = suggest(dictionary.words, readBoard(board))
+    const guesses = readBoard(board)
+    const unknown = syncUnknownAnswers(revealedAnswers(guesses), known)
+    const suggestion = suggest(dictionary.words, guesses)
     syncTab(slot === 'side' && hintsOpen, String(suggestion.remaining))
-    const next = `${suggestion.remaining}:${suggestion.only}:${suggestion.words.join(',')}`
+    const next = `${suggestion.remaining}:${suggestion.only}:${suggestion.words.join(',')}|${unknown.join(',')}`
     if (next === signature && panel.childElementCount > 0) return
 
     signature = next
-    paint(panel, suggestion)
+    paint(panel, suggestion, unknown)
   }
 
   const schedule = () => {
@@ -255,6 +315,8 @@ export function mountHints() {
   schedule()
 
   loadAnswers().then((words) => {
+    known = new Set(words)
+    syncUnknownAnswers([], known)
     dictionary = { status: 'ready', words }
     signature = ''
     schedule()
