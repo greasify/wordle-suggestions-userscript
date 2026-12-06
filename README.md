@@ -1,7 +1,10 @@
 # Wordle Suggestions
 
-> Based on [Vite](https://vitejs.dev) and [vite-userscript-plugin](https://github.com/greasify/vite-userscript-plugin)
+Userscript подсказывает слова для [Вордли](https://le-xot.dev/wordle). Он читает цвет плиток, оставляет подходящие ответы из словаря и ставит наверх те, что сильнее сужают список. Клик по слову вводит его.
 
-## Install Userscript
+![Подсказки на доске](docs/preview.png)
 
-> [wordle-suggestions-userscript.user.js](https://greasify.github.io/wordle-suggestions-userscript/wordle-suggestions-userscript.user.js)
+## Установка
+
+1. Для работы скрипта необходимо установить расширение Tampermonkey, Violentmonkey или Greasemonkey.
+2. Установите [wordle-suggestions-userscript.user.js](https://greasify.github.io/wordle-suggestions-userscript/wordle-suggestions-userscript.user.js)
