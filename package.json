@@ -1,7 +1,7 @@
 {
   "name": "wordle-suggestions-userscript",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "packageManager": "pnpm@11.25.0",
   "description": "Подсказывает слова для Вордли на сайте le-xot.dev",
