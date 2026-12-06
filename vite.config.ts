@@ -21,7 +21,7 @@ export default defineConfig({
         match: [
           'https://le-xot.dev/wordle',
         ],
-        connect: 'raw.githubusercontent.com',
+        connect: ['greasify.github.io', 'localhost'],
       },
       server: {
         file: true,

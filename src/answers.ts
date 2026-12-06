@@ -1,4 +1,11 @@
-const ANSWERS_URL = 'https://raw.githubusercontent.com/le-xot/games-movies-database/refs/heads/master/backend/src/modules/wordle/data/answers-source.txt'
+function answersUrl() {
+  if (import.meta.env.MODE === 'development') return 'http://localhost:5173/answers.txt'
+
+  const home = GM_info.script.homepage
+  if (!home) throw new Error('Script homepage is missing')
+  const base = home.endsWith('/') ? home : `${home}/`
+  return new URL('answers.txt', base).href
+}
 
 export function parseAnswers(source: string) {
   return source
@@ -11,7 +18,7 @@ function fetchAnswers() {
   return new Promise<string>((resolve, reject) => {
     GM_xmlhttpRequest({
       method: 'GET',
-      url: ANSWERS_URL,
+      url: answersUrl(),
       onload: (response) => {
         if (response.status < 200 || response.status >= 300) {
           reject(new Error(`Answers request failed: ${response.status}`))
